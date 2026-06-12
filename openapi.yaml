@@ -1,0 +1,2593 @@
+openapi: 3.0.3
+info:
+  title: CLICK Dashboard Backend API
+  description: |
+    Complete API contract for the CLICK dashboard frontend. Includes authentication, 
+    public market intelligence, operations analytics, IOC (Investment & Opportunity Center), 
+    and WMI (Workplace Management & Infrastructure) endpoints.
+    
+    All endpoints return responses in the format:
+    ```json
+    {
+      "success": true,
+      "data": { ... }
+    }
+    ```
+    
+    For errors:
+    ```json
+    {
+      "success": false,
+      "error": "Error message"
+    }
+    ```
+  version: 1.2.0
+  contact:
+    name: CLICK Backend Team
+    email: backend@click.sindh.gov.pk
+  license:
+    name: Government of Sindh
+servers:
+  - url: https://api.click.sindh.gov.pk
+    description: Production API server
+  - url: https://staging-api.click.sindh.gov.pk
+    description: Staging API server
+  - url: http://localhost:3000/api
+    description: Local development server
+  - url: http://localhost:5173/api
+    description: Mock API server (frontend proxy)
+paths:
+  /auth/login:
+    post:
+      summary: User login
+      tags:
+        - Authentication
+      description: Authenticate user with email and password. Returns JWT token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            examples:
+              user:
+                value:
+                  email: admin@sindh.gov.pk
+                  password: password123
+      responses:
+        '200':
+          description: Successful login
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthLoginResponse'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                error:
+                  value:
+                    success: false
+                    error: Invalid email or password
+  /auth/signup:
+    post:
+      summary: Create a new user account
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+            examples:
+              user:
+                value:
+                  email: newuser@example.com
+                  password: securepassword123
+                  name: Fatima Hassan
+      responses:
+        '200':
+          description: Signup accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+  /auth/logout:
+    post:
+      summary: Log out the authenticated user
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+      responses:
+        '200':
+          description: Logged out successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+  /auth/me:
+    get:
+      summary: Get current authenticated user info
+      tags:
+        - Authentication
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthMeResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      id: user-123
+                      email: admin@sindh.gov.pk
+                      name: Bilal Ahmed
+                      role: operations_admin
+        '401':
+          description: Invalid or expired token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/refresh:
+    post:
+      summary: Refresh authentication token
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: New token issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshTokenResponse'
+        '401':
+          description: Invalid or expired token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /public/filters:
+    get:
+      summary: Get global filter options for the Market Intelligence dashboard
+      description: >
+        Returns the divisions, districts (with their division and city) and
+        license types used to populate the global filter bar. Fetched once on
+        load; the selected values are then passed to /public/census and
+        /public/sboss.
+      tags:
+        - Public
+      responses:
+        '200':
+          description: Filter dropdown options
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicFiltersResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      divisions:
+                        - Karachi
+                        - Hyderabad
+                        - Sukkur
+                        - Larkana
+                        - Mirpurkhas
+                        - Shaheed Benazirabad
+                      districts:
+                        - division: Karachi
+                          district: Karachi East
+                          city: Karachi
+                        - division: Hyderabad
+                          district: Hyderabad
+                          city: Hyderabad
+                      licenseTypes:
+                        - All Types
+                        - Trade License
+                        - Industrial License
+                        - Health & Sanitation
+                        - Construction Permit
+                        - Signage / Outdoor Ad
+                        - Food & Hospitality
+  /public/census:
+    get:
+      summary: Get scoped establishment category totals (Sector Intelligence)
+      description: >
+        Returns establishment counts aggregated by category for the selected
+        geographic scope, plus the Sector Intelligence grouping configuration
+        (which categories belong to each group and their icon keys). Drives the
+        Sector Intelligence panel. The geographic filter is supplied as query
+        parameters; the sectorGroups configuration is static. Presentational
+        styling for each group (colours, gradients) lives in the frontend.
+      tags:
+        - Public
+      parameters:
+        - name: division
+          in: query
+          required: false
+          schema:
+            type: string
+            default: all
+          description: Division name, or "all" for the whole province
+        - name: district
+          in: query
+          required: false
+          schema:
+            type: string
+            default: all
+          description: District name, or "all"
+        - name: city
+          in: query
+          required: false
+          schema:
+            type: string
+            default: all
+          description: City name, or "all"
+      responses:
+        '200':
+          description: Category totals for the selected scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicCensusDataResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      scope:
+                        division: all
+                        district: all
+                        city: all
+                      categoryTotals:
+                        - category: Home
+                          count: 11099690
+                        - category: Orphan/Old Home
+                          count: 2904
+                        - category: Hostel
+                          count: 23897
+                        - category: Hospital
+                          count: 17951
+                        - category: School
+                          count: 151944
+                        - category: College
+                          count: 9245
+                        - category: University/Campus
+                          count: 1225
+                        - category: Govt. Office
+                          count: 24037
+                        - category: Police Station
+                          count: 4714
+                        - category: Post Office
+                          count: 6033
+                        - category: Jail
+                          count: 565
+                        - category: Retail Shop
+                          count: 712914
+                        - category: Wholesale Shop
+                          count: 72671
+                        - category: Service Shop
+                          count: 242369
+                        - category: Production Shop
+                          count: 49560
+                        - category: Factory
+                          count: 8888
+                        - category: Bank
+                          count: 14865
+                        - category: Mosque
+                          count: 105883
+                        - category: Madrisah
+                          count: 36773
+                        - category: Hotel
+                          count: 17757
+                        - category: Bara
+                          count: 30864
+                        - category: Otaq/Dera
+                          count: 41657
+                        - category: Private Office
+                          count: 87200
+                        - category: Other
+                          count: 53902
+                      sectorGroups:
+                        - title: Education & Health
+                          short: EDU · HEALTH
+                          items:
+                            - name: School
+                              icon: School
+                            - name: College
+                              icon: GraduationCap
+                            - name: Madrisah
+                              icon: BookOpen
+                            - name: University/Campus
+                              icon: Library
+                            - name: Hospital
+                              icon: Stethoscope
+                        - title: Commercial & Retail
+                          short: COMMERCE
+                          items:
+                            - name: Retail Shop
+                              icon: Store
+                            - name: Wholesale Shop
+                              icon: Warehouse
+                            - name: Service Shop
+                              icon: Wrench
+                            - name: Production Shop
+                              icon: Hammer
+                            - name: Factory
+                              icon: Factory
+                            - name: Hotel
+                              icon: Hotel
+                            - name: Bank
+                              icon: Banknote
+                        - title: Public & Social
+                          short: PUBLIC
+                          items:
+                            - name: Govt. Office
+                              icon: Landmark
+                            - name: Post Office
+                              icon: Mail
+                            - name: Police Station
+                              icon: Shield
+                            - name: Jail
+                              icon: Lock
+                            - name: Mosque
+                              icon: MoonStar
+                            - name: Bara
+                              icon: Tent
+                            - name: Otaq/Dera
+                              icon: Users
+                        - title: Residential & Other
+                          short: RESIDENTIAL
+                          items:
+                            - name: Home
+                              icon: Home
+                            - name: Orphan/Old Home
+                              icon: Heart
+                            - name: Hostel
+                              icon: BedDouble
+                            - name: Private Office
+                              icon: Briefcase
+                            - name: Other
+                              icon: MoreHorizontal
+  /public/sboss:
+    get:
+      summary: Get the full SBOSS district + establishment + license dataset
+      description: >
+        Returns the data that drives the geographic heatmap, hero KPI cards,
+        trending departments and the license distribution treemap. The district,
+        establishment-count and per-district license arrays are always returned
+        in full so the map can render every district and dim the ones outside the
+        active scope; the geographic filter scopes the per-type license totals
+        and the KPI cards, while the licenseType parameter selects the license
+        column shown on the map / leaderboard.
+      tags:
+        - Public
+      parameters:
+        - name: division
+          in: query
+          required: false
+          schema:
+            type: string
+            default: all
+          description: Division name, or "all" for the whole province
+        - name: district
+          in: query
+          required: false
+          schema:
+            type: string
+            default: all
+          description: District name, or "all"
+        - name: city
+          in: query
+          required: false
+          schema:
+            type: string
+            default: all
+          description: City name, or "all"
+        - name: licenseType
+          in: query
+          required: false
+          schema:
+            type: string
+            default: All Types
+            enum:
+              - All Types
+              - Trade License
+              - Industrial License
+              - Health & Sanitation
+              - Construction Permit
+              - Signage / Outdoor Ad
+              - Food & Hospitality
+          description: License type selected on the dashboard
+      responses:
+        '200':
+          description: District metadata, establishment counts, license layer and KPI cards
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSbossDataResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      licenseType: All Types
+                      provinceLicenseTotal: 12400
+                      districts:
+                        - id: e7e65d79-5173-4feb-b497-c61ff5e7b3f2
+                          division: Karachi
+                          district: Karachi East
+                          city: Karachi
+                          population: 3909000
+                          area_km2: 139.0
+                          yoy_growth: 4.2
+                      establishmentCounts:
+                        - district_id: e7e65d79-5173-4feb-b497-c61ff5e7b3f2
+                          category: Retail Shop
+                          count: 65776
+                      licenseByDistrict:
+                        - district: Karachi East
+                          count: 980
+                      licenseTotalsByType:
+                        - type: Trade License
+                          total: 5208
+                        - type: Industrial License
+                          total: 1364
+                      licenseYoY:
+                        - type: All Types
+                          yoy: 18.4
+                        - type: Trade License
+                          yoy: 21.6
+                      trendingDepartments:
+                        - name: SBCA
+                          fullName: Sindh Building Control Authority
+                          total: 3472
+                          growth: 18.2
+                        - name: KMC
+                          fullName: Karachi Metropolitan Corporation
+                          total: 2728
+                          growth: 14.6
+                      kpis:
+                        - label: New Licenses · 30D
+                          value: 5.7K
+                          subtext: All Types · Sindh Province
+                          change: +18.4% vs prev period
+                          positive: true
+                          icon: trending-up
+                          seed: 5654
+                          growth: 3.2
+  /public/access-gate-form-metadata:
+    get:
+      summary: Get Access Gate form dropdown metadata
+      description: Returns occupations and referral source options for the public access gate form
+      tags:
+        - Public
+      responses:
+        '200':
+          description: Form metadata with occupation and referral options
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessGateFormMetadataResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      occupations:
+                        - Government Analyst
+                        - Investor / VC
+                        - Researcher / Academic
+                        - Journalist / Press
+                        - Civil Society / NGO
+                        - Student
+                        - Entrepreneur
+                        - Other
+                      referralSources:
+                        - Word of mouth
+                        - Government announcement
+                        - LinkedIn
+                        - News / Press
+                        - Search engine
+                        - Conference / Event
+                        - Other
+  /public/access-gate:
+    post:
+      summary: Submit Access Gate request form
+      description: >
+        Records a visitor's details (lead capture) submitted through the public
+        access gate and grants access to the Market Intelligence dashboard.
+      tags:
+        - Public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessGateSubmission'
+            examples:
+              sample:
+                value:
+                  email: analyst@organisation.gov.pk
+                  gender: Prefer not to say
+                  occupation: Government Analyst
+                  referral: LinkedIn
+      responses:
+        '200':
+          description: Submission accepted and access granted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessGateSubmissionResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    message: Access granted
+                    data:
+                      id: lead-1
+                      submittedAt: '2026-06-05T10:30:00.000Z'
+        '400':
+          description: Missing or invalid fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                missingFields:
+                  value:
+                    success: false
+                    error: Missing required fields
+  /public/report-download:
+    post:
+      summary: Log a Market Intelligence report download
+      description: >
+        Records an analytics event when a visitor downloads the report from the
+        public Market Intelligence dashboard. Tracked only for the Market
+        Intelligence page; downloads on the Operations, IOC and WMI dashboards
+        are not logged. The email of the lead captured at the access gate is
+        included when available. Best-effort: the frontend fires this without
+        blocking the download.
+      tags:
+        - Public
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportDownloadEvent'
+            examples:
+              sample:
+                value:
+                  email: analyst@organisation.gov.pk
+      responses:
+        '200':
+          description: Report download logged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDownloadResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    message: Report download logged
+                    data:
+                      id: dl-1
+                      downloadedAt: '2026-06-09T10:30:00.000Z'
+  /operations/kpis:
+    get:
+      summary: Get operations KPI cards
+      tags:
+        - Operations
+      responses:
+        '200':
+          description: Operations KPI data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsKPIsResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      - label: Total Traffic
+                        subtext: Visitors · last 30 days
+                        value: "45,231"
+                        change: 12.5
+                        changeType: positive
+                      - label: Total Interaction
+                        subtext: Engagement events · 30D
+                        value: "8,942"
+                        change: 8.2
+                        changeType: positive
+                      - label: PDF Downloads
+                        subtext: Report exports · 30D
+                        value: "4m 32s"
+                        change: -2.1
+                        changeType: negative
+  /operations/traffic-detail:
+    get:
+      summary: Get operations traffic detail time series
+      tags:
+        - Operations
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            default: 30
+          description: Number of days to return (default 30)
+      responses:
+        '200':
+          description: Traffic detail time series
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsTrafficDetailResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      - date: "Jan 1"
+                        visitors: 2400
+                      - date: "Jan 2"
+                        visitors: 2210
+                      - date: "Jan 3"
+                        visitors: 2290
+  /operations/user-mix:
+    get:
+      summary: Get operations user mix demographics
+      description: >
+        Returns audience composition grouped by dimension (email domain, gender,
+        occupation, referral source). Each group has a title and a list of rows
+        with a label and a percentage share.
+      tags:
+        - Operations
+      responses:
+        '200':
+          description: User mix demographics, grouped by dimension
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsUserMixResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      - title: Email Domain
+                        rows:
+                          - label: gov.pk
+                            pct: 38
+                          - label: gmail.com
+                            pct: 31
+                          - label: outlook.com
+                            pct: 14
+                          - label: Corporate
+                            pct: 17
+                      - title: Gender
+                        rows:
+                          - label: Male
+                            pct: 64
+                          - label: Female
+                            pct: 33
+                          - label: Undisclosed
+                            pct: 3
+                      - title: Occupation
+                        rows:
+                          - label: Govt. Analyst
+                            pct: 28
+                          - label: Investor
+                            pct: 24
+                          - label: Researcher
+                            pct: 18
+                          - label: Press / Media
+                            pct: 12
+                          - label: Student
+                            pct: 10
+                          - label: Other
+                            pct: 8
+                      - title: Referral Source
+                        rows:
+                          - label: Direct link
+                            pct: 41
+                          - label: LinkedIn
+                            pct: 22
+                          - label: Word of mouth
+                            pct: 18
+                          - label: News / Press
+                            pct: 12
+                          - label: Search
+                            pct: 7
+  /operations/interaction-trends:
+    get:
+      summary: Get operations interaction trend series
+      tags:
+        - Operations
+      responses:
+        '200':
+          description: Interaction trend series
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsInteractionTrendsResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      - week: "W1"
+                        Trade License: 230
+                        Construction Permit: 160
+                        Health & Sanitation: 70
+                        Industrial License: 60
+                        Signage / Outdoor Ad: 40
+                        Food & Hospitality: 150
+                      - week: "W2"
+                        Trade License: 240
+                        Construction Permit: 165
+                        Health & Sanitation: 72
+                        Industrial License: 62
+                        Signage / Outdoor Ad: 42
+                        Food & Hospitality: 155
+                      - week: "W3"
+                        Trade License: 235
+                        Construction Permit: 158
+                        Health & Sanitation: 75
+                        Industrial License: 65
+                        Signage / Outdoor Ad: 45
+                        Food & Hospitality: 160
+  /operations/geographies:
+    get:
+      summary: Get operations geography metrics
+      tags:
+        - Operations
+      responses:
+        '200':
+          description: Geographic engagement data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsGeographiesResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      - district: Karachi
+                        visitors: 15234
+                      - district: Hyderabad
+                        visitors: 8945
+                      - district: Sukkur
+                        visitors: 5432
+                      - district: Larkana
+                        visitors: 3456
+                        
+  /ioc/oversight:
+    get:
+      summary: Get IOC oversight metrics
+      tags:
+        - IOC
+      responses:
+        '200':
+          description: IOC oversight metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IOCoversightResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      - label: Live Pitches
+                        value: "2,341"
+                        change: 15.3
+                        status: up
+                      - label: Registered Startups
+                        value: "856"
+                        change: 22.1
+                        status: up
+                      - label: Registered Investors
+                        value: "342"
+                        change: 8.7
+                        status: up
+                      - label: Interests Accepted
+                        value: "45"
+                        change: -5.2
+                        status: down
+  /ioc/funnel:
+    get:
+      summary: Get IOC conversion funnel (summary cards + stages)
+      description: |
+        Returns the data for the Admin Operations conversion funnel. The `summary`
+        array drives the three stat cards at the top of the section; the `stages`
+        array drives the funnel visualization from registration to interest accepted.
+      tags:
+        - IOC
+      responses:
+        '200':
+          description: IOC conversion funnel data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IOCFunnelResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      summary:
+                        - label: Registered → Accepted
+                          value: "15.1%"
+                          delta: "Industry avg: 8%"
+                          accent: true
+                        - label: Unanswered Queries
+                          value: "14"
+                          delta: "↑ 4 this week"
+                          deltaTone: down
+                        - label: Stale Live Pitches >14d
+                          value: "9"
+                          delta: Needs follow-up
+                          deltaTone: down
+                      stages:
+                        - id: registered
+                          label: Startup Registered
+                          value: 312
+                          note: Founder accounts created
+                        - id: submitted
+                          label: Submitted for Review
+                          value: 221
+                          note: status = Submitted
+                        - id: live
+                          label: Live on Pitch Board
+                          value: 184
+                          note: status = Live
+                        - id: queries
+                          label: Queries Raised
+                          value: 132
+                          note: Investor queries against live pitches
+                        - id: interest
+                          label: Interest Registered
+                          value: 96
+                          note: Investor expressed interest
+                        - id: accepted
+                          label: Interest Accepted
+                          value: 47
+                          note: Founder accepted intro
+  /ioc/marketplace-trends:
+    get:
+      summary: Get marketplace signup trends for IOC
+      description: |
+        Returns monthly startup vs. investor onboarding velocity used by the
+        "User Traffic — Signups" line chart in the Executive Oversight section.
+      tags:
+        - IOC
+      responses:
+        '200':
+          description: Marketplace trends data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IOCMarketplaceTrendsResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      - month: Nov
+                        startups: 142
+                        investors: 38
+                      - month: Dec
+                        startups: 168
+                        investors: 47
+                      - month: Jan
+                        startups: 201
+                        investors: 56
+                      - month: Feb
+                        startups: 238
+                        investors: 64
+                      - month: Mar
+                        startups: 275
+                        investors: 78
+                      - month: Apr
+                        startups: 298
+                        investors: 88
+                      - month: May
+                        startups: 312
+                        investors: 96
+  /ioc/sector-engagement:
+    get:
+      summary: Get IOC sector engagement table
+      description: |
+        Returns per-sector engagement metrics for the current quarter, used by the
+        "Sector Engagement · This Quarter" table in the Admin Operations section.
+      tags:
+        - IOC
+      responses:
+        '200':
+          description: Sector engagement rows
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IOCSectorEngagementResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      - sector: FinTech
+                        pitches: 38
+                        Investor: 12420
+                        queries: 218
+                        accepted: 14
+                        conv: "36.8%"
+                      - sector: AgriTech
+                        pitches: 32
+                        Investor: 9810
+                        queries: 174
+                        accepted: 9
+                        conv: "28.1%"
+                      - sector: HealthTech
+                        pitches: 24
+                        Investor: 8640
+                        queries: 142
+                        accepted: 7
+                        conv: "29.2%"
+  /ioc/sector-activity:
+    get:
+      summary: Get IOC sector activity (heatmap + matchmaking table)
+      description: |
+        Returns sector activity data used by the Executive Oversight section. The
+        `heatmap` array drives the Sector Heatmap treemap; the `matchmaking` array
+        drives the "Matchmaking Activity by Sector (EOI vs. Q&A)" table.
+      tags:
+        - IOC
+      responses:
+        '200':
+          description: Sector activity data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IOCSectorActivityResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      heatmap:
+                        - name: FinTech
+                          size: 38
+                        - name: AgriTech
+                          size: 32
+                        - name: HealthTech
+                          size: 24
+                      matchmaking:
+                        - category: AgriTech
+                          eoi: 92
+                          qa: 85
+                          trend: "+12%"
+                        - category: FinTech
+                          eoi: 88
+                          qa: 72
+                          trend: "+18%"
+                        - category: EdTech
+                          eoi: 42
+                          qa: 38
+                          trend: "+6%"
+  /wmi/assets:
+    get:
+      summary: Get WMI asset registry
+      description: >-
+        Returns the full catalog of government-owned assets. The dashboard
+        applies authority, district, status and free-text filtering on the
+        client, so this endpoint takes no query parameters and always returns
+        the complete list.
+      tags:
+        - WMI
+      responses:
+        '200':
+          description: WMI assets list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WMIAssetsResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      - id: WMI-KHI-001
+                        name: Benazir Bhutto Park
+                        type: Eco-Park / Recreation
+                        category: Tourism
+                        district: Karachi South
+                        city: Karachi
+                        authority: Parks & Horticulture Authority
+                        status: Available
+                        pppModel: Build-Operate-Transfer (BOT)
+                        utilization: Underutilized Green Space
+                        area: 18 Acres
+                        potentialPKR: 1800
+                        curatorId: gov-1
+                        lat: 24.8138
+                        lng: 67.03
+                      - id: WMI-KHI-003
+                        name: Korangi Industrial Plot 45-B
+                        type: Light Manufacturing / Logistics
+                        category: Industrial
+                        district: Korangi
+                        city: Karachi
+                        authority: Industries & Commerce Dept.
+                        status: EOI Open
+                        pppModel: Lease Agreement
+                        utilization: Vacant Industrial Plot
+                        area: 7 Acres
+                        potentialPKR: 2100
+                        curatorId: gov-3
+                        lat: 24.83
+                        lng: 67.13
+  /wmi/eois:
+    get:
+      summary: Get WMI expressions of interest
+      tags:
+        - WMI
+      responses:
+        '200':
+          description: WMI EOI list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WMIEOIsResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      - id: EOI-2026-0142
+                        investor: Green Ventures Capital
+                        asset: WMI-KHI-005
+                        submitted: "2026-03-12"
+                        status: Under Evaluation
+                        value: 1800
+                      - id: EOI-2026-0156
+                        investor: Ali Industrial Group
+                        asset: WMI-KHI-003
+                        submitted: "2026-03-18"
+                        status: Shortlisted
+                        value: 2100
+                      - id: EOI-2026-0171
+                        investor: Habib Construction Pvt Ltd
+                        asset: WMI-KHI-007
+                        submitted: "2026-04-02"
+                        status: Awarded
+                        value: 2700
+  /wmi/queries:
+    get:
+      summary: Get WMI investor query status
+      tags:
+        - WMI
+      responses:
+        '200':
+          description: WMI query status list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WMIQueriesResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      - id: QRY-2025-0044
+                        topic: Site visit request — WMI-KHI-001
+                        status: Resolved
+                        date: "2025-04-15"
+                      - id: QRY-2025-0051
+                        topic: Title clearance documentation
+                        status: In Progress
+                        date: "2025-04-20"
+                      - id: QRY-2025-0058
+                        topic: Financial bid format clarification
+                        status: Pending
+                        date: "2025-04-26"
+  /wmi/platform-users:
+    get:
+      summary: Get WMI platform user statistics
+      description: >-
+        Returns aggregate counts of the platform's participant roles
+        (system administrators, government curators and registered investors),
+        used by the Platform Participation KPI cards.
+      tags:
+        - WMI
+      responses:
+        '200':
+          description: WMI platform user metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WMIPlatformUsersResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      superAdmins: 1
+                      curators: 3
+                      investors: 47
+  /wmi/pipeline:
+    get:
+      summary: Get WMI lifecycle pipeline distribution
+      description: >-
+        Asset counts grouped by WMI lifecycle stage, used by the Pipeline
+        Distribution donut chart in the Executive Summary.
+      tags:
+        - WMI
+      responses:
+        '200':
+          description: WMI pipeline stage counts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WMIPipelineResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      - stage: Available (Listed)
+                        count: 5
+                      - stage: Under Review
+                        count: 2
+                      - stage: EOI Open
+                        count: 3
+                      - stage: Adopted
+                        count: 2
+                      - stage: Operational
+                        count: 0
+  /wmi/authorities:
+    get:
+      summary: Get WMI owning authorities
+      description: >-
+        List of government departments/authorities that own catalogued assets.
+        Used to populate the jurisdiction filter and the Assets by Owning
+        Department chart.
+      tags:
+        - WMI
+      responses:
+        '200':
+          description: WMI authority list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WMIAuthoritiesResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      - Karachi Metropolitan Corp.
+                      - Board of Revenue, Sindh
+                      - Industries & Commerce Dept.
+                      - Parks & Horticulture Authority
+                      - Local Government Dept.
+  /wmi/categories:
+    get:
+      summary: Get WMI asset categories
+      description: >-
+        List of asset categories. Used to populate the category filter and the
+        Asset Composition by Category panel.
+      tags:
+        - WMI
+      responses:
+        '200':
+          description: WMI category list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WMICategoriesResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      - Energy
+                      - Tourism
+                      - Commerce
+                      - Agriculture
+                      - Technology
+                      - Industrial
+                      - Infrastructure
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+      required:
+        - success
+        - data
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          example: Invalid or expired token
+      required:
+        - success
+        - error
+    MessageResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Account created successfully. Check your email to verify.
+      required:
+        - success
+        - message
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: admin@sindh.gov.pk
+        password:
+          type: string
+          example: password123
+      required:
+        - email
+        - password
+    SignupRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          example: password123
+        name:
+          type: string
+          example: "Ayesha Khan"
+      required:
+        - email
+        - password
+        - name
+    LogoutRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9
+      required:
+        - token
+    RefreshTokenRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9
+      required:
+        - token
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: string
+          example: user-123
+        email:
+          type: string
+          format: email
+          example: admin@sindh.gov.pk
+        name:
+          type: string
+          example: "Bilal Ahmed"
+        role:
+          type: string
+          enum:
+            - wmi_admin
+            - ioc_admin
+            - operations_admin
+            - public
+          example: operations_admin
+      required:
+        - id
+        - email
+        - name
+        - role
+    AuthLoginResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            token:
+              type: string
+              example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9
+            user:
+              $ref: '#/components/schemas/AuthUser'
+          required:
+            - token
+            - user
+      required:
+        - success
+        - data
+    AuthMeResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/AuthUser'
+      required:
+        - success
+        - data
+    RefreshTokenResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            token:
+              type: string
+              example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9
+          required:
+            - token
+      required:
+        - success
+        - data
+    PublicDistrict:
+      type: object
+      properties:
+        id:
+          type: string
+          example: a44562bf-4f98-494b-88de-78ce7de4c881
+        division:
+          type: string
+          example: Karachi
+        district:
+          type: string
+          example: Karachi South
+        city:
+          type: string
+          example: Karachi
+        population:
+          type: integer
+          example: 1769000
+        area_km2:
+          type: number
+          example: 122.0
+        yoy_growth:
+          type: number
+          example: 3.1
+      required:
+        - id
+        - division
+        - district
+        - city
+        - population
+        - area_km2
+        - yoy_growth
+    EstablishmentCount:
+      type: object
+      properties:
+        district_id:
+          type: string
+          example: e7e65d79-5173-4feb-b497-c61ff5e7b3f2
+        category:
+          type: string
+          example: Retail Shop
+        count:
+          type: integer
+          example: 65776
+      required:
+        - district_id
+        - category
+        - count
+    PublicFilterDistrict:
+      type: object
+      properties:
+        division:
+          type: string
+          example: Karachi
+        district:
+          type: string
+          example: Karachi East
+        city:
+          type: string
+          example: Karachi
+      required:
+        - division
+        - district
+        - city
+    PublicFilterOptions:
+      type: object
+      properties:
+        divisions:
+          type: array
+          items:
+            type: string
+          example:
+            - Karachi
+            - Hyderabad
+            - Sukkur
+        districts:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicFilterDistrict'
+        licenseTypes:
+          type: array
+          items:
+            type: string
+          example:
+            - All Types
+            - Trade License
+            - Industrial License
+      required:
+        - divisions
+        - districts
+        - licenseTypes
+    PublicFiltersResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/PublicFilterOptions'
+      required:
+        - success
+        - data
+    PublicDashboardScope:
+      type: object
+      description: Echo of the geographic filter applied to the response
+      properties:
+        division:
+          type: string
+          example: all
+        district:
+          type: string
+          example: all
+        city:
+          type: string
+          example: all
+    CategoryTotal:
+      type: object
+      properties:
+        category:
+          type: string
+          example: Retail Shop
+        count:
+          type: integer
+          example: 65776
+      required:
+        - category
+        - count
+    SectorGroupItem:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Establishment category name
+          example: School
+        icon:
+          type: string
+          description: Icon key resolved to a lucide icon on the client
+          example: School
+      required:
+        - name
+        - icon
+    SectorGroup:
+      type: object
+      description: >
+        A Sector Intelligence group — the categories it contains and their icon
+        keys. Presentational styling (colours, gradients) is applied on the
+        client, not returned here.
+      properties:
+        title:
+          type: string
+          example: Education & Health
+        short:
+          type: string
+          example: EDU · HEALTH
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SectorGroupItem'
+      required:
+        - title
+        - short
+        - items
+    PublicCensusData:
+      type: object
+      properties:
+        scope:
+          $ref: '#/components/schemas/PublicDashboardScope'
+        categoryTotals:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryTotal'
+        sectorGroups:
+          type: array
+          description: Sector Intelligence grouping configuration (static)
+          items:
+            $ref: '#/components/schemas/SectorGroup'
+      required:
+        - scope
+        - categoryTotals
+        - sectorGroups
+    PublicCensusDataResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/PublicCensusData'
+      required:
+        - success
+        - data
+    DistrictLicenseCount:
+      type: object
+      properties:
+        district:
+          type: string
+          example: Karachi East
+        count:
+          type: integer
+          example: 980
+      required:
+        - district
+        - count
+    LicenseTypeTotal:
+      type: object
+      properties:
+        type:
+          type: string
+          example: Trade License
+        total:
+          type: integer
+          example: 5208
+      required:
+        - type
+        - total
+    LicenseTypeYoY:
+      type: object
+      properties:
+        type:
+          type: string
+          example: Trade License
+        yoy:
+          type: number
+          example: 21.6
+      required:
+        - type
+        - yoy
+    TrendingDepartment:
+      type: object
+      description: >
+        A licensing department with the scoped license volume attributed to it
+        by share, plus a YoY growth signal. Returned sorted by attributed volume
+        descending; the client renders the top few.
+      properties:
+        name:
+          type: string
+          description: Short department label
+          example: SBCA
+        fullName:
+          type: string
+          description: Full department name
+          example: Sindh Building Control Authority
+        total:
+          type: integer
+          description: Scoped license volume attributed to the department
+          example: 3472
+        growth:
+          type: number
+          description: Year-on-year growth signal (percentage)
+          example: 18.2
+      required:
+        - name
+        - fullName
+        - total
+        - growth
+    HeroKpiCard:
+      type: object
+      properties:
+        label:
+          type: string
+          example: New Licenses · 30D
+        value:
+          type: string
+          example: 5.7K
+        subtext:
+          type: string
+          example: All Types · Sindh Province
+        change:
+          type: string
+          example: +18.4% vs prev period
+        positive:
+          type: boolean
+          example: true
+        icon:
+          type: string
+          description: Icon key resolved to a lucide icon on the client
+          enum:
+            - trending-up
+            - map-pin
+            - layers
+            - activity
+          example: trending-up
+        seed:
+          type: number
+          description: Magnitude used to render the decorative sparkline
+          example: 5654
+        growth:
+          type: number
+          description: Growth used to render the decorative sparkline
+          example: 3.2
+      required:
+        - label
+        - value
+        - subtext
+        - change
+        - positive
+        - icon
+        - seed
+        - growth
+    PublicSbossData:
+      type: object
+      properties:
+        districts:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicDistrict'
+        establishmentCounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/EstablishmentCount'
+        licenseType:
+          type: string
+          description: The license type the response was computed for
+          example: All Types
+        licenseByDistrict:
+          type: array
+          description: Approved-license count per district for the selected license type (all districts)
+          items:
+            $ref: '#/components/schemas/DistrictLicenseCount'
+        provinceLicenseTotal:
+          type: integer
+          description: Province-wide total for the selected license type
+          example: 12400
+        licenseTotalsByType:
+          type: array
+          description: Total per license type, scoped to the active geographic filter
+          items:
+            $ref: '#/components/schemas/LicenseTypeTotal'
+        licenseYoY:
+          type: array
+          description: Year-on-year growth signal per license type
+          items:
+            $ref: '#/components/schemas/LicenseTypeYoY'
+        trendingDepartments:
+          type: array
+          description: Trending licensing departments, attributed from the scoped license volume (sorted descending)
+          items:
+            $ref: '#/components/schemas/TrendingDepartment'
+        kpis:
+          type: array
+          description: Hero KPI cards, scoped to the active filter + license type
+          items:
+            $ref: '#/components/schemas/HeroKpiCard'
+      required:
+        - districts
+        - establishmentCounts
+        - licenseType
+        - licenseByDistrict
+        - provinceLicenseTotal
+        - licenseTotalsByType
+        - licenseYoY
+        - trendingDepartments
+        - kpis
+    PublicSbossDataResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/PublicSbossData'
+      required:
+        - success
+        - data
+    OperationKPI:
+      type: object
+      properties:
+        label:
+          type: string
+          example: Total Traffic
+        subtext:
+          type: string
+          example: Visitors · last 30 days
+        value:
+          oneOf:
+            - type: string
+            - type: number
+          example: "45,231"
+        change:
+          type: number
+          example: 12.5
+        changeType:
+          type: string
+          enum:
+            - positive
+            - negative
+            - neutral
+          example: positive
+      required:
+        - label
+        - subtext
+        - value
+        - change
+        - changeType
+    OperationsKPIsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperationKPI'
+      required:
+        - success
+        - data
+    OperationsTrafficPoint:
+      type: object
+      properties:
+        date:
+          type: string
+          example: Jan 1
+        visitors:
+          type: integer
+          example: 2400
+      required:
+        - date
+        - visitors
+        - sessions
+        - engagements
+    OperationsTrafficDetailResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperationsTrafficPoint'
+      required:
+        - success
+        - data
+    OperationsUserMixRow:
+      type: object
+      properties:
+        label:
+          type: string
+          example: gov.pk
+        pct:
+          type: number
+          description: Percentage share within the group
+          example: 38
+      required:
+        - label
+        - pct
+    OperationsUserMixGroup:
+      type: object
+      properties:
+        title:
+          type: string
+          description: Dimension the rows are grouped by
+          example: Email Domain
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperationsUserMixRow'
+      required:
+        - title
+        - rows
+    OperationsUserMixResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperationsUserMixGroup'
+      required:
+        - success
+        - data
+    OperationsInteractionTrendPoint:
+      type: object
+      properties:
+        week:
+          type: string
+          example: W1
+      additionalProperties:
+        type: integer
+      required:
+        - week
+    OperationsInteractionTrendsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperationsInteractionTrendPoint'
+      required:
+        - success
+        - data
+    OperationsGeographyRecord:
+      type: object
+      properties:
+        district:
+          type: string
+          example: Karachi
+        visitors:
+          type: integer
+          example: 15234
+      required:
+        - district
+        - visitors
+    OperationsGeographiesResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/OperationsGeographyRecord'
+      required:
+        - success
+        - data
+    IOCMetric:
+      type: object
+      properties:
+        label:
+          type: string
+          example: Total Inquiries
+        value:
+          oneOf:
+            - type: string
+            - type: number
+          example: 2341
+        change:
+          type: number
+          example: 15.3
+        status:
+          type: string
+          enum:
+            - up
+            - down
+            - stable
+          example: up
+      required:
+        - label
+        - value
+        - change
+        - status
+    IOCoversightResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/IOCMetric'
+      required:
+        - success
+        - data
+    IOCFunnelSummaryCard:
+      type: object
+      properties:
+        label:
+          type: string
+          example: Registered → Accepted
+        value:
+          type: string
+          example: "15.1%"
+        delta:
+          type: string
+          example: "Industry avg: 8%"
+        deltaTone:
+          type: string
+          enum:
+            - up
+            - down
+          description: Optional tone applied to the delta text
+          example: down
+        accent:
+          type: boolean
+          description: Whether the card is rendered with accent styling
+          example: true
+      required:
+        - label
+        - value
+        - delta
+    IOCFunnelStage:
+      type: object
+      properties:
+        id:
+          type: string
+          enum:
+            - registered
+            - submitted
+            - live
+            - queries
+            - interest
+            - accepted
+          example: registered
+        label:
+          type: string
+          example: Startup Registered
+        value:
+          type: integer
+          example: 312
+        note:
+          type: string
+          example: Founder accounts created
+      required:
+        - id
+        - label
+        - value
+        - note
+    IOCConversionFunnel:
+      type: object
+      properties:
+        summary:
+          type: array
+          items:
+            $ref: '#/components/schemas/IOCFunnelSummaryCard'
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/IOCFunnelStage'
+      required:
+        - summary
+        - stages
+    IOCFunnelResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/IOCConversionFunnel'
+      required:
+        - success
+        - data
+    IOCMarketplaceTrendPoint:
+      type: object
+      properties:
+        month:
+          type: string
+          example: Nov
+        startups:
+          type: integer
+          description: Startup signups for the month
+          example: 142
+        investors:
+          type: integer
+          description: Investor signups for the month
+          example: 38
+      required:
+        - month
+        - startups
+        - investors
+    IOCMarketplaceTrendsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/IOCMarketplaceTrendPoint'
+      required:
+        - success
+        - data
+    IOCSectorEngagementRow:
+      type: object
+      properties:
+        sector:
+          type: string
+          example: FinTech
+        pitches:
+          type: integer
+          description: Number of live pitches in the sector
+          example: 38
+        Investor:
+          type: integer
+          description: Investor views/traffic for the sector
+          example: 12420
+        queries:
+          type: integer
+          description: Investor queries raised against sector pitches
+          example: 218
+        accepted:
+          type: integer
+          description: Interests accepted in the sector
+          example: 14
+        conv:
+          type: string
+          description: Conversion rate label
+          example: "36.8%"
+      required:
+        - sector
+        - pitches
+        - views
+        - queries
+        - accepted
+        - conv
+    IOCSectorEngagementResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/IOCSectorEngagementRow'
+      required:
+        - success
+        - data
+    IOCSectorHeatmapEntry:
+      type: object
+      properties:
+        name:
+          type: string
+          example: FinTech
+        size:
+          type: integer
+          description: Number of startups active in the sector (drives treemap area)
+          example: 38
+      required:
+        - name
+        - size
+        - fill
+    IOCSectorMatchmakingRow:
+      type: object
+      properties:
+        category:
+          type: string
+          example: AgriTech
+        eoi:
+          type: integer
+          description: Express Interest (EOI) count
+          example: 92
+        qa:
+          type: integer
+          description: Q&A interaction count
+          example: 85
+        trend:
+          type: string
+          description: Period-over-period trend label
+          example: "+12%"
+      required:
+        - category
+        - eoi
+        - qa
+        - trend
+    IOCSectorActivity:
+      type: object
+      properties:
+        heatmap:
+          type: array
+          items:
+            $ref: '#/components/schemas/IOCSectorHeatmapEntry'
+        matchmaking:
+          type: array
+          items:
+            $ref: '#/components/schemas/IOCSectorMatchmakingRow'
+      required:
+        - heatmap
+        - matchmaking
+    IOCSectorActivityResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/IOCSectorActivity'
+      required:
+        - success
+        - data
+    WMIAsset:
+      type: object
+      properties:
+        id:
+          type: string
+          example: WMI-KHI-001
+        name:
+          type: string
+          example: Benazir Bhutto Park
+        type:
+          type: string
+          example: Eco-Park / Recreation
+        category:
+          type: string
+          enum:
+            - Energy
+            - Tourism
+            - Commerce
+            - Agriculture
+            - Technology
+            - Industrial
+            - Infrastructure
+          example: Tourism
+        district:
+          type: string
+          example: Karachi South
+        city:
+          type: string
+          example: Karachi
+        authority:
+          type: string
+          example: Parks & Horticulture Authority
+        status:
+          type: string
+          enum:
+            - Available
+            - Under Review
+            - EOI Open
+            - Adopted
+            - Operational
+          example: Available
+        pppModel:
+          type: string
+          enum:
+            - Build-Operate-Transfer (BOT)
+            - Rehabilitate-Operate-Transfer (ROT)
+            - Lease Agreement
+            - Management Contract
+            - Revenue Sharing
+          example: Build-Operate-Transfer (BOT)
+        utilization:
+          type: string
+          example: Underutilized Green Space
+        area:
+          type: string
+          example: 18 Acres
+        potentialPKR:
+          type: integer
+          example: 1800
+        curatorId:
+          type: string
+          example: gov-1
+        lat:
+          type: number
+          example: 24.8138
+        lng:
+          type: number
+          example: 67.0300
+      required:
+        - id
+        - name
+        - type
+        - category
+        - district
+        - city
+        - authority
+        - status
+        - pppModel
+        - utilization
+        - area
+        - potentialPKR
+        - curatorId
+        - lat
+        - lng
+    WMIAssetsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WMIAsset'
+      required:
+        - success
+        - data
+    WMIEOI:
+      type: object
+      properties:
+        id:
+          type: string
+          example: EOI-2026-0142
+        investor:
+          type: string
+          example: Green Ventures Capital
+        asset:
+          type: string
+          example: WMI-KHI-005
+        submitted:
+          type: string
+          format: date
+          example: 2026-03-12
+        status:
+          type: string
+          enum:
+            - Under Evaluation
+            - Shortlisted
+            - Awaiting Documents
+            - Awarded
+          example: Under Evaluation
+        value:
+          type: integer
+          example: 1800
+      required:
+        - id
+        - investor
+        - asset
+        - submitted
+        - status
+        - value
+    WMIEOIsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WMIEOI'
+      required:
+        - success
+        - data
+    WMIQuery:
+      type: object
+      properties:
+        id:
+          type: string
+          example: QRY-2025-0044
+        topic:
+          type: string
+          example: Site visit request — WMI-KHI-001
+        status:
+          type: string
+          enum:
+            - Resolved
+            - In Progress
+            - Pending
+          example: Resolved
+        date:
+          type: string
+          format: date
+          example: 2025-04-15
+      required:
+        - id
+        - topic
+        - status
+        - date
+    WMIQueriesResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WMIQuery'
+      required:
+        - success
+        - data
+    AccessGateFormMetadata:
+      type: object
+      properties:
+        occupations:
+          type: array
+          items:
+            type: string
+          example:
+            - Government Analyst
+            - Investor / VC
+            - Researcher / Academic
+            - Journalist / Press
+            - Civil Society / NGO
+            - Student
+            - Entrepreneur
+            - Other
+        referralSources:
+          type: array
+          items:
+            type: string
+          example:
+            - Word of mouth
+            - Government announcement
+            - LinkedIn
+            - News / Press
+            - Search engine
+            - Conference / Event
+            - Other
+      required:
+        - occupations
+        - referralSources
+    AccessGateFormMetadataResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/AccessGateFormMetadata'
+      required:
+        - success
+        - data
+    AccessGateSubmission:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 255
+          example: analyst@organisation.gov.pk
+        gender:
+          type: string
+          enum:
+            - Male
+            - Female
+            - Prefer not to say
+          example: Prefer not to say
+        occupation:
+          type: string
+          maxLength: 80
+          example: Government Analyst
+        referral:
+          type: string
+          maxLength: 80
+          description: Where the visitor heard about the platform
+          example: LinkedIn
+      required:
+        - email
+        - gender
+        - occupation
+        - referral
+    AccessGateSubmissionResult:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Identifier of the recorded lead
+          example: lead-1
+        submittedAt:
+          type: string
+          format: date-time
+          example: '2026-06-05T10:30:00.000Z'
+      required:
+        - id
+        - submittedAt
+    AccessGateSubmissionResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Access granted
+        data:
+          $ref: '#/components/schemas/AccessGateSubmissionResult'
+      required:
+        - success
+        - data
+    ReportDownloadEvent:
+      type: object
+      description: >
+        Analytics payload for a Market Intelligence report download. Tracked
+        only for the public Market Intelligence dashboard.
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 255
+          description: Email of the lead captured at the access gate, when available
+          example: analyst@organisation.gov.pk
+    ReportDownloadResult:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Identifier of the recorded download event
+          example: dl-1
+        downloadedAt:
+          type: string
+          format: date-time
+          example: '2026-06-09T10:30:00.000Z'
+      required:
+        - id
+        - downloadedAt
+    ReportDownloadResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Report download logged
+        data:
+          $ref: '#/components/schemas/ReportDownloadResult'
+      required:
+        - success
+        - data
+    WMIPlatformUsers:
+      type: object
+      properties:
+        superAdmins:
+          type: integer
+          description: Number of platform system administrators
+          example: 1
+        curators:
+          type: integer
+          description: Number of government asset curators
+          example: 3
+        investors:
+          type: integer
+          description: Number of registered investors
+          example: 47
+      required:
+        - superAdmins
+        - curators
+        - investors
+    WMIPlatformUsersResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/WMIPlatformUsers'
+      required:
+        - success
+        - data
+    WMIPipelineStage:
+      type: object
+      properties:
+        stage:
+          type: string
+          example: EOI Open
+        count:
+          type: integer
+          example: 3
+      required:
+        - stage
+        - count
+    WMIPipelineResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WMIPipelineStage'
+      required:
+        - success
+        - data
+    WMIAuthoritiesResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            type: string
+          example:
+            - Karachi Metropolitan Corp.
+            - Board of Revenue, Sindh
+            - Industries & Commerce Dept.
+            - Parks & Horticulture Authority
+            - Local Government Dept.
+      required:
+        - success
+        - data
+    WMICategoriesResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            type: string
+          example:
+            - Energy
+            - Tourism
+            - Commerce
+            - Agriculture
+            - Technology
+            - Industrial
+            - Infrastructure
+      required:
+        - success
+        - data
+tags:
+  - name: Authentication
+    description: Auth endpoints for login, signup, token refresh
+  - name: Public
+    description: Public market intelligence endpoints (districts, establishments, licenses, census)
+  - name: Operations
+    description: Operations dashboard endpoints (KPIs, traffic, user mix, interactions, geography)
+  - name: IOC
+    description: Investment & Opportunity Center endpoints (oversight, funnel, trends, admin ops)
+  - name: WMI
+    description: Workplace Management & Infrastructure endpoints (assets, pipeline, authorities, categories, EOIs, queries, platform users)

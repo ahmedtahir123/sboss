@@ -1,0 +1,237 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Sindh Connect — Light Emerald & Gold */
+    --background: 0 0% 98%;
+    --foreground: 152 30% 12%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 152 30% 12%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 152 30% 12%;
+
+    --primary: 152 60% 28%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 43 88% 54%;
+    --secondary-foreground: 152 60% 14%;
+
+    --muted: 140 10% 94%;
+    --muted-foreground: 150 10% 40%;
+
+    --accent: 43 88% 54%;
+    --accent-foreground: 152 60% 14%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --success: 152 55% 38%;
+    --success-foreground: 0 0% 100%;
+
+    --warning: 43 88% 54%;
+    --warning-foreground: 152 60% 14%;
+
+    --border: 140 15% 88%;
+    --input: 140 15% 88%;
+    --ring: 152 60% 28%;
+
+    --radius: 0.75rem;
+
+    --sidebar-background: 152 60% 20%;
+    --sidebar-foreground: 0 0% 92%;
+    --sidebar-primary: 43 88% 54%;
+    --sidebar-primary-foreground: 152 60% 14%;
+    --sidebar-accent: 152 50% 26%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 152 40% 30%;
+    --sidebar-ring: 43 88% 54%;
+
+    /* Glass tokens — frosted white */
+    --glass-bg: 0 0% 100% / 0.7;
+    --glass-border: 152 30% 85% / 0.6;
+    --glass-blur: 14px;
+
+    /* Chart colors */
+    --chart-1: 152 55% 38%;
+    --chart-2: 43 88% 54%;
+    --chart-3: 200 75% 45%;
+    --chart-4: 0 72% 51%;
+    --chart-5: 280 55% 50%;
+    --chart-6: 152 60% 22%;
+
+    /* Brand tokens used by WMI/IOC ported dashboards */
+    --emerald: 152 60% 28%;
+    --emerald-deep: 152 70% 14%;
+    --emerald-mid: 152 50% 35%;
+    --gold: 43 88% 54%;
+    --gold-dark: 38 78% 45%;
+    --info: 200 75% 45%;
+    --surface: 150 25% 97%;
+    --sindh-line: 140 15% 88%;
+    --sindh-ink: 152 30% 12%;
+  }
+
+  .light {
+    --background: 210 40% 96%;
+    --foreground: 152 40% 10%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 152 40% 10%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 152 40% 10%;
+
+    --primary: 152 95% 20%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 210 20% 94%;
+    --secondary-foreground: 152 40% 15%;
+
+    --muted: 210 15% 93%;
+    --muted-foreground: 152 15% 40%;
+
+    --accent: 43 76% 52%;
+    --accent-foreground: 152 95% 8%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --success: 152 69% 35%;
+    --success-foreground: 0 0% 100%;
+
+    --warning: 43 76% 52%;
+    --warning-foreground: 152 95% 8%;
+
+    --border: 213 27% 80%;
+    --input: 213 27% 84%;
+    --ring: 152 95% 20%;
+
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 152 30% 20%;
+    --sidebar-primary: 152 95% 20%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 210 20% 96%;
+    --sidebar-accent-foreground: 152 40% 15%;
+    --sidebar-border: 213 27% 84%;
+    --sidebar-ring: 152 95% 20%;
+
+    --glass-bg: 0 0% 100% / 1;
+    --glass-border: 213 27% 80% / 1;
+    --glass-blur: 0px;
+
+    --chart-1: 152 69% 35%;
+    --chart-2: 43 76% 45%;
+    --chart-3: 200 80% 45%;
+    --chart-4: 0 72% 51%;
+    --chart-5: 280 60% 45%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    background-image: radial-gradient(ellipse at top, hsl(152 40% 96%) 0%, hsl(var(--background)) 70%);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+
+  .light body {
+    background-image: none;
+    background-color: hsl(var(--background));
+  }
+
+  .light .glass-card,
+  .light .glass-card-hover {
+    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  }
+}
+
+@layer components {
+  .glass-card {
+    background: hsl(var(--glass-bg));
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid hsl(var(--glass-border));
+    border-radius: var(--radius);
+    box-shadow: 0 4px 14px -4px hsl(152 40% 20% / 0.08);
+  }
+
+  .glass-card-hover {
+    @apply glass-card transition-all duration-300;
+  }
+  .glass-card-hover:hover {
+    background: hsl(152 30% 96% / 0.9);
+    border-color: hsl(152 40% 70% / 0.6);
+    box-shadow: 0 10px 28px hsl(152 40% 20% / 0.12);
+  }
+
+  .gold-glow {
+    box-shadow: 0 0 20px hsl(43 88% 54% / 0.18), 0 0 40px hsl(43 88% 54% / 0.06);
+  }
+
+  .gold-text {
+    background: linear-gradient(135deg, hsl(43 76% 52%), hsl(43 85% 65%), hsl(43 76% 52%));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .pulse-alert {
+    animation: pulse-crimson 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-crimson {
+    0%, 100% { box-shadow: 0 0 0 0 hsl(0 72% 51% / 0.4); }
+    50% { box-shadow: 0 0 20px 6px hsl(0 72% 51% / 0.2); }
+  }
+
+  @keyframes fade-in-up {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .animate-fade-in-up {
+    animation: fade-in-up 0.5s ease-out forwards;
+  }
+
+  .flat-card {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    box-shadow: 0 4px 14px -4px hsl(152 40% 20% / 0.08);
+  }
+
+  .stat-number {
+    font-size: 1.75rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    color: hsl(var(--foreground));
+  }
+
+  .gov-gradient { background: linear-gradient(135deg, hsl(var(--emerald-deep)), hsl(var(--emerald))); }
+  .gold-gradient { background: linear-gradient(135deg, hsl(var(--gold)), hsl(var(--gold-dark))); }
+  .hero-gradient { background: linear-gradient(135deg, hsl(var(--emerald-deep)), hsl(var(--emerald-mid)), hsl(var(--primary))); }
+  .shadow-card { box-shadow: 0 1px 3px 0 hsl(152 60% 14% / 0.08), 0 1px 2px -1px hsl(152 60% 14% / 0.06); }
+  .shadow-elevated { box-shadow: 0 10px 30px -10px hsl(152 60% 14% / 0.25); }
+
+  .gov-stripe {
+    background-image: repeating-linear-gradient(
+      45deg,
+      hsl(var(--emerald)) 0,
+      hsl(var(--emerald)) 12px,
+      hsl(var(--emerald-deep)) 12px,
+      hsl(var(--emerald-deep)) 24px
+    );
+  }
+
+  .font-display { font-family: 'Playfair Display', Georgia, serif; }
+}
