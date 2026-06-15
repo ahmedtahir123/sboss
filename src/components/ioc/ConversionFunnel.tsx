@@ -177,7 +177,7 @@ export function ConversionFunnel() {
               <tr key={r.sector} className="border-b border-border last:border-0">
                 <td className="px-4 py-3 font-semibold text-foreground">{r.sector}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{r.pitches}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{r.views.toLocaleString()}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{r.views?.toLocaleString()}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{r.queries}</td>
                 <td className="px-4 py-3 text-right tabular-nums font-bold text-success">{r.accepted}</td>
                 <td className="px-4 py-3 text-right font-semibold text-primary">{r.conv}</td>
